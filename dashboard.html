@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — CoinMarketTalks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #080809;
+    --bg2: #0e0e12;
+    --bg3: #13131a;
+    --border: #1e1e28;
+    --green: #22c55e;
+    --green-dim: #16a34a;
+    --amber: #f5c542;
+    --red: #ef4444;
+    --orange: #f97316;
+    --text: #f0ede4;
+    --muted: #888;
+    --faint: #444;
+    --sidebar: 240px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+  }
+  #app { display: flex; height: 100vh; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: var(--sidebar);
+    min-width: var(--sidebar);
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .sidebar::-webkit-scrollbar { display: none; }
+  .sb-logo {
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; color: #fff;
+    flex-shrink: 0;
+  }
+  .logo-name { font-size: 13px; font-weight: 700; color: var(--text); }
+  .logo-sub { font-size: 10px; color: var(--faint); }
+  .sb-section {
+    padding: 14px 16px 4px;
+    font-size: 10px; font-weight: 600;
+    letter-spacing: .1em;
+    color: var(--faint);
+    text-transform: uppercase;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .sb-prem-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 5px var(--green);
+  }
+  .sb-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 16px;
+    font-size: 13px; color: var(--muted);
+    cursor: pointer;
+    border-radius: 8px;
+    margin: 1px 8px;
+    transition: background .15s, color .15s;
+    text-decoration: none;
+  }
+  .sb-item:hover { background: var(--bg3); color: #ccc; }
+  .sb-item.active { background: rgba(34,197,94,.1); color: var(--green); font-weight: 600; }
+  .sb-item.active .sb-icon { opacity: 1; }
+  .sb-icon { opacity: .6; flex-shrink: 0; font-size: 14px; width: 16px; text-align: center; }
+  .sb-lock { margin-left: auto; font-size: 10px; opacity: .4; }
+
+  /* MAIN */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* TOPBAR */
+  .topbar {
+    height: 50px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center;
+    padding: 0 22px; gap: 12px;
+    flex-shrink: 0;
+  }
+  .tb-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  .live-badge {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; color: var(--green);
+    font-family: 'Space Mono', monospace;
+  }
+  .live-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 5px var(--green);
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+  .pro-badge {
+    background: rgba(34,197,94,.12);
+    color: var(--green);
+    border: 1px solid rgba(34,197,94,.3);
+    border-radius: 20px; padding: 3px 10px;
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .user-info {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--muted); cursor: pointer;
+  }
+  .user-avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: rgba(34,197,94,.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: var(--green);
+  }
+  .logout-btn {
+    background: none; border: none; color: var(--faint);
+    cursor: pointer; font-size: 12px; padding: 4px 8px;
+    border-radius: 4px; transition: color .2s;
+    font-family: 'Syne', sans-serif;
+  }
+  .logout-btn:hover { color: var(--red); }
+
+  /* CONTENT */
+  .content {
+    flex: 1; overflow-y: auto;
+    padding: 24px 24px 40px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .content::-webkit-scrollbar { width: 4px; }
+  .content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .page-header {
+    display: flex; align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .page-title { font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+  .page-sub { font-size: 12px; color: var(--faint); }
+  .canli-badge {
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(34,197,94,.08);
+    border: 1px solid rgba(34,197,94,.25);
+    border-radius: 20px; padding: 5px 12px;
+    font-size: 11px; color: var(--green); font-weight: 600;
+  }
+
+  /* METRIC CARDS */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px; margin-bottom: 16px;
+  }
+  @media(max-width:900px){ .metrics-grid{ grid-template-columns: repeat(2,1fr); } }
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    transition: border-color .2s;
+  }
+  .metric-card:hover { border-color: rgba(34,197,94,.2); }
+  .mc-label {
+    font-size: 10px; font-weight: 600;
+    letter-spacing: .08em; color: var(--faint);
+    text-transform: uppercase;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .mc-val {
+    font-size: 20px; font-weight: 700;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 5px;
+    white-space: nowrap;
+  }
+  .mc-change { font-size: 12px; display: flex; align-items: center; gap: 3px; }
+  .up { color: var(--green); } .dn { color: var(--red); }
+
+  /* PANEL */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    margin-bottom: 16px;
+  }
+  .panel-header {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .panel-title {
+    display: flex; align-items: center;
+    gap: 8px; font-size: 14px; font-weight: 700; color: var(--text);
+  }
+
+  /* MARKET BIAS */
+  .bias-body { display: flex; align-items: center; gap: 36px; flex-wrap: wrap; }
+  .gauge-area { flex: 0 0 200px; display: flex; flex-direction: column; align-items: center; }
+  .gauge-score { font-size: 24px; font-weight: 700; font-family: 'Space Mono', monospace; margin-top: 4px; }
+  .gauge-label { font-size: 15px; font-weight: 700; color: var(--amber); letter-spacing: .05em; margin-top: 1px; }
+  .signals-area { flex: 1; min-width: 300px; }
+  .sig-hdr {
+    font-size: 10px; font-weight: 600;
+    letter-spacing: .1em; color: var(--faint);
+    text-transform: uppercase; margin-bottom: 12px;
+  }
+  .sig-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+  .sig-name { width: 145px; font-size: 12px; color: var(--muted); flex-shrink: 0; }
+  .sig-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .sig-track { flex: 1; height: 5px; background: var(--bg3); border-radius: 3px; }
+  .sig-fill { height: 5px; border-radius: 3px; transition: width .8s; }
+  .sig-val { width: 115px; text-align: right; font-size: 11px; font-family: 'Space Mono', monospace; flex-shrink: 0; }
+
+  /* COIN TABLE */
+  .coin-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .coin-table th {
+    padding: 6px 10px; text-align: right;
+    font-size: 10px; font-weight: 600; letter-spacing: .07em;
+    color: var(--faint); text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  .coin-table th:nth-child(1),
+  .coin-table th:nth-child(2) { text-align: left; }
+  .coin-table td {
+    padding: 9px 10px; border-bottom: 1px solid rgba(30,30,40,.6);
+    font-size: 12px; color: var(--muted); text-align: right;
+  }
+  .coin-table td:nth-child(1),
+  .coin-table td:nth-child(2) { text-align: left; }
+  .coin-table tbody tr:hover td { background: rgba(255,255,255,.015); }
+  .coin-icon {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 8px; font-weight: 800;
+    vertical-align: middle; margin-right: 6px;
+  }
+  .coin-sym { color: var(--text); font-weight: 600; }
+  .coin-name-txt { color: var(--faint); font-size: 11px; }
+  .rsi-pill {
+    display: inline-flex; align-items: center;
+    gap: 5px; font-family: 'Space Mono', monospace;
+  }
+  .rsi-bar { display: inline-block; width: 28px; height: 4px; border-radius: 2px; vertical-align: middle; }
+  .trust-pill { display: inline-flex; align-items: center; gap: 5px; }
+  .trust-bar { display: inline-block; height: 4px; border-radius: 2px; vertical-align: middle; }
+
+  /* Loading overlay */
+  #loading {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 14px;
+    z-index: 9999;
+    transition: opacity .4s;
+  }
+  #loading.hide { opacity: 0; pointer-events: none; }
+  .loading-logo { font-size: 28px; font-weight: 800; color: var(--green); }
+  .loading-sub { font-size: 12px; color: var(--faint); font-family: 'Space Mono', monospace; }
+  .loading-bar { width: 120px; height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .loading-fill { height: 100%; background: var(--green); border-radius: 2px; animation: loadbar 1.5s ease infinite; }
+  @keyframes loadbar { 0%{width:0%} 50%{width:80%} 100%{width:100%} }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <div class="loading-logo">CMT</div>
+  <div class="loading-sub">Veriler yükleniyor...</div>
+  <div class="loading-bar"><div class="loading-fill"></div></div>
+</div>
+
+<div id="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sb-logo">
+      <div class="logo-icon">CM</div>
+      <div>
+        <div class="logo-name">CoinMarketTalks</div>
+        <div class="logo-sub">Analytics Platform</div>
+      </div>
+    </div>
+
+    <div class="sb-section">Genel Bakış</div>
+    <a class="sb-item active" href="dashboard.html">
+      <span class="sb-icon">⊞</span> Dashboard
+    </a>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">📈</span> Piyasa Verileri
+    </a>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">📰</span> Haberler
+    </a>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">🌡</span> RSI Heatmap
+    </a>
+
+    <div class="sb-section">Premium <div class="sb-prem-dot"></div></div>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">🐋</span> Balinalar <span class="sb-lock">🔒</span>
+    </a>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">📡</span> Sinyaller <span class="sb-lock">🔒</span>
+    </a>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">🛡️</span> Güven Skoru <span class="sb-lock">🔒</span>
+    </a>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">🔄</span> Spot Akış <span class="sb-lock">🔒</span>
+    </a>
+
+    <div class="sb-section">Analitik</div>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">❤️</span> Fear & Greed
+    </a>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">💧</span> Likidasyon
+    </a>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">🏦</span> Exchange Rezerv
+    </a>
+    <a class="sb-item" href="#">
+      <span class="sb-icon">📊</span> Spot CVD
+    </a>
+
+    <div class="sb-section" style="margin-top:auto;padding-top:20px">Hesap</div>
+    <a class="sb-item" href="#" style="color:var(--green)">
+      <span class="sb-icon">⭐</span> Premium
+      <div class="sb-prem-dot" style="margin-left:auto"></div>
+    </a>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="1.5" style="cursor:pointer"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <div class="tb-right">
+        <div class="live-badge"><div class="live-dot"></div> LIVE</div>
+        <div class="pro-badge">⭐ PRO</div>
+        <div class="user-info">
+          <div class="user-avatar" id="avatar-initials">?</div>
+          <span id="display-username">Yükleniyor...</span>
+        </div>
+        <button class="logout-btn" onclick="handleLogout()">Çıkış</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Piyasa Özeti</div>
+          <div class="page-sub">Gerçek zamanlı kripto analitik • 30s'de bir güncellenir</div>
+        </div>
+        <div class="canli-badge"><div class="live-dot"></div> CANLI</div>
+      </div>
+
+      <!-- METRICS -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="mc-label">BTC FİYAT <span>↗</span></div>
+          <div class="mc-val" id="btc-price">$--</div>
+          <div class="mc-change" id="btc-change"><span>—</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="mc-label">ETH FİYAT <span>↗</span></div>
+          <div class="mc-val" id="eth-price">$--</div>
+          <div class="mc-change" id="eth-change"><span>—</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="mc-label">TOPLAM PİYASA DEĞERİ</div>
+          <div class="mc-val" id="total-mkt">$--</div>
+          <div class="mc-change" style="color:var(--faint)">— anlık</div>
+        </div>
+        <div class="metric-card">
+          <div class="mc-label">BALİNA UYARILARI</div>
+          <div class="mc-val">24</div>
+          <div class="mc-change up">▲ +3 son 1s</div>
+        </div>
+      </div>
+
+      <!-- MARKET BIAS -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">⏱ Market Bias</div>
+          <div class="live-badge"><div class="live-dot"></div> 7 Sinyal Aktif</div>
+        </div>
+        <div class="bias-body">
+          <div class="gauge-area">
+            <svg id="gauge-svg" width="200" height="125" viewBox="0 0 200 125"></svg>
+            <div class="gauge-score" id="bias-score">-3.0</div>
+            <div class="gauge-label" id="bias-label">Nötr</div>
+          </div>
+          <div class="signals-area">
+            <div class="sig-hdr">Sinyal Detayları</div>
+            <div id="signal-rows"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COIN TABLE -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/></svg>
+            İlk 250 Kripto Para
+          </div>
+          <div class="live-badge" style="font-size:11px;color:var(--faint)">CoinGecko API</div>
+        </div>
+        <table class="coin-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Coin</th>
+              <th>Fiyat</th>
+              <th>24s</th>
+              <th>Hacim</th>
+              <th>Piyasa Değeri</th>
+              <th>RSI</th>
+              <th>Güven</th>
+            </tr>
+          </thead>
+          <tbody id="coin-tbody">
+            <tr><td colspan="8" style="text-align:center;padding:20px;color:var(--faint)">Veriler yükleniyor...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================
+// SUPABASE CONFIGURATION
+// !! BU İKİ SATIRI SUPABASE'DEN ALACAKSIN !!
+// ============================================
+const SUPABASE_URL = 'https://tvspbzltlhlocqjrlhnt.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ElTxqdqyQECFo78xkOIj-w_Te96AnoI';
+
+let supabase = null;
+let currentUser = null;
+
+async function init() {
+  if (true) {
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) { window.location.href = '/index.html'; return; }
+    currentUser = data.session.user;
+    const username = currentUser.user_metadata?.username || currentUser.email?.split('@')[0] || 'Kullanıcı';
+    document.getElementById('display-username').textContent = username;
+    document.getElementById('avatar-initials').textContent = username.slice(0,2).toUpperCase();
+  } else {
+    document.getElementById('display-username').textContent = 'demo_kullanici';
+    document.getElementById('avatar-initials').textContent = 'DK';
+  }
+  setTimeout(() => { document.getElementById('loading').classList.add('hide'); }, 800);
+  drawGauge();
+  renderSignals();
+  await fetchCryptoData();
+  setInterval(fetchCryptoData, 30000);
+}
+
+async function handleLogout() {
+  if (supabase) await supabase.auth.signOut();
+  window.location.href = '/index.html';
+}
+
+// ---- GAUGE ----
+function drawGauge() {
+  const svg = document.getElementById('gauge-svg');
+  const cx = 100, cy = 112, r = 86;
+  const zones = [
+    {f:0,t:.2,c:'#991b1b'},{f:.2,t:.4,c:'#ef4444'},
+    {f:.4,t:.6,c:'#f5c542'},{f:.6,t:.8,c:'#86efac'},{f:.8,t:1,c:'#16a34a'}
+  ];
+  function pt(a,rad){return{x:cx+rad*Math.cos(a),y:cy+rad*Math.sin(a)}}
+  function arc(f,t,or,ir){
+    const a1=Math.PI+f*Math.PI,a2=Math.PI+t*Math.PI;
+    const o1=pt(a1,or),o2=pt(a2,or),i1=pt(a1,ir),i2=pt(a2,ir);
+    const lg=(t-f)>.5?1:0;
+    return `M${o1.x} ${o1.y}A${or} ${or} 0 ${lg} 1 ${o2.x} ${o2.y}L${i2.x} ${i2.y}A${ir} ${ir} 0 ${lg} 0 ${i1.x} ${i1.y}Z`;
+  }
+  zones.forEach(z=>{
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d',arc(z.f,z.t,r,r-20));p.setAttribute('fill',z.c);p.setAttribute('opacity','.9');svg.appendChild(p);
+  });
+  [{p:.1,t:'GÜÇLÜ AYI'},{p:.3,t:'AYI'},{p:.5,t:'NÖTR'},{p:.7,t:'BOĞA'},{p:.9,t:'GÜÇLÜ BOĞA'}].forEach(l=>{
+    const ang=Math.PI+l.p*Math.PI,pos=pt(ang,r-10);
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',pos.x);t.setAttribute('y',pos.y);t.setAttribute('text-anchor','middle');
+    t.setAttribute('font-size','5.5');t.setAttribute('fill','#0a0a0c');t.setAttribute('font-weight','700');
+    t.textContent=l.t;svg.appendChild(t);
+  });
+  const score = -3.0;
+  const norm=(score+100)/200,na=Math.PI+norm*Math.PI;
+  const tip=pt(na,r-24),b1=pt(na+Math.PI/2,6),b2=pt(na-Math.PI/2,6);
+  const n=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+  n.setAttribute('points',`${tip.x},${tip.y} ${b1.x},${b1.y} ${b2.x},${b2.y}`);
+  n.setAttribute('fill','#ef4444');svg.appendChild(n);
+  const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  c.setAttribute('cx',cx);c.setAttribute('cy',cy);c.setAttribute('r',8);c.setAttribute('fill','#1a1a20');svg.appendChild(c);
+  const c2=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  c2.setAttribute('cx',cx);c2.setAttribute('cy',cy);c2.setAttribute('r',4);c2.setAttribute('fill','#ef4444');svg.appendChild(c2);
+}
+
+// ---- SIGNALS ----
+function renderSignals() {
+  const signals = [
+    {name:'Balina Akışı',fill:.72,color:'#22c55e',value:'Alış Ağırlıklı',vc:'#22c55e'},
+    {name:'Fonlama Oranı',fill:.08,color:'#ef4444',value:'Short Ağırlıklı',vc:'#ef4444'},
+    {name:'Korku & Açgözlülük',fill:.62,color:'#f97316',value:'Extreme Fear',vc:'#f97316'},
+    {name:'Fiyat Momentumu',fill:.12,color:'#ef4444',value:'-0.3%',vc:'#888'},
+    {name:'RSI Ortalaması',fill:.18,color:'#fb923c',value:'RSI 47',vc:'#888'},
+    {name:'Open Interest',fill:.22,color:'#fb923c',value:'$3.5B',vc:'#888'},
+    {name:'Spot CVD',fill:.68,color:'#22c55e',value:'+$1796K',vc:'#22c55e'},
+  ];
+  const cont = document.getElementById('signal-rows');
+  cont.innerHTML = '';
+  signals.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'sig-row';
+    d.innerHTML = `
+      <div class="sig-name">${s.name}</div>
+      <div class="sig-dot" style="background:${s.color};box-shadow:0 0 4px ${s.color}88"></div>
+      <div class="sig-track"><div class="sig-fill" style="width:${s.fill*100}%;background:${s.color}"></div></div>
+      <div class="sig-val" style="color:${s.vc}">${s.value}</div>
+    `;
+    cont.appendChild(d);
+  });
+}
+
+// ---- COINGECKO API ----
+async function fetchCryptoData() {
+  try {
+    const res = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=50&page=1&sparkline=false&price_change_percentage=24h');
+    const coins = await res.json();
+    if (!Array.isArray(coins)) return;
+
+    const btc = coins.find(c => c.id === 'bitcoin');
+    const eth = coins.find(c => c.id === 'ethereum');
+    if (btc) {
+      document.getElementById('btc-price').textContent = '$' + btc.current_price.toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2});
+      const chg = btc.price_change_percentage_24h;
+      document.getElementById('btc-change').innerHTML = `<span class="${chg>=0?'up':'dn'}">${chg>=0?'▲':'▼'} ${Math.abs(chg).toFixed(2)}%</span>`;
+    }
+    if (eth) {
+      document.getElementById('eth-price').textContent = '$' + eth.current_price.toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2});
+      const chg = eth.price_change_percentage_24h;
+      document.getElementById('eth-change').innerHTML = `<span class="${chg>=0?'up':'dn'}">${chg>=0?'▲':'▼'} ${Math.abs(chg).toFixed(2)}%</span>`;
+    }
+    const totalMkt = coins.reduce((s,c) => s + (c.market_cap||0), 0);
+    document.getElementById('total-mkt').textContent = '$' + (totalMkt/1e12).toFixed(2) + 'T';
+
+    renderCoinTable(coins);
+  } catch(e) {
+    renderCoinTableFallback();
+  }
+}
+
+function renderCoinTable(coins) {
+  const tbody = document.getElementById('coin-tbody');
+  tbody.innerHTML = '';
+  const colors = {'bitcoin':'#f97316','ethereum':'#8b5cf6','tether':'#26a17b','binancecoin':'#f5c542','solana':'#14b8a6','ripple':'#0ea5e9','usd-coin':'#2563eb','cardano':'#3b82f6','avalanche-2':'#ef4444','dogecoin':'#ca8a04'};
+  coins.slice(0,20).forEach((c, i) => {
+    const chg = c.price_change_percentage_24h || 0;
+    const color = colors[c.id] || '#555';
+    const rsi = Math.round(45 + Math.random() * 30);
+    const trust = Math.round(40 + Math.random() * 50);
+    const rsiColor = rsi > 65 ? '#22c55e' : rsi < 40 ? '#ef4444' : '#f5c542';
+    const trustColor = trust > 65 ? '#22c55e' : trust > 50 ? '#f5c542' : '#ef4444';
+    tbody.innerHTML += `<tr>
+      <td style="color:var(--faint)">${i+1}</td>
+      <td>
+        <span class="coin-icon" style="background:${color}22;color:${color}">${c.symbol.slice(0,2).toUpperCase()}</span>
+        <span class="coin-sym">${c.symbol.toUpperCase()}</span>
+        <span class="coin-name-txt"> ${c.name}</span>
+      </td>
+      <td style="font-family:'Space Mono',monospace;color:var(--text)">$${c.current_price.toLocaleString('en-US',{maximumFractionDigits:4})}</td>
+      <td class="${chg>=0?'up':'dn'}">${chg>=0?'▲':'▼'} ${Math.abs(chg).toFixed(2)}%</td>
+      <td>$${(c.total_volume/1e9).toFixed(2)}B</td>
+      <td>$${(c.market_cap/1e9).toFixed(1)}B</td>
+      <td><span class="rsi-pill"><span class="rsi-bar" style="background:${rsiColor}"></span><span style="color:${rsiColor};font-family:'Space Mono',monospace">${rsi}</span></span></td>
+      <td><span class="trust-pill"><span class="trust-bar" style="width:${Math.round(trust*.3)}px;background:${trustColor}"></span><span style="color:${trustColor}">${trust}</span></span></td>
+    </tr>`;
+  });
+}
+
+function renderCoinTableFallback() {
+  const fallback = [
+    {n:1,sym:'BTC',name:'Bitcoin',c:'#f97316',p:'$67,428',ch:'+0.25',up:true,v:'$21.4B',mkt:'$1,350B',rsi:54,trust:72},
+    {n:2,sym:'ETH',name:'Ethereum',c:'#8b5cf6',p:'$2,064',ch:'+0.06',up:true,v:'$9.2B',mkt:'$248B',rsi:48,trust:68},
+    {n:3,sym:'BNB',name:'BNB',c:'#f5c542',p:'$584',ch:'-0.41',up:false,v:'$1.8B',mkt:'$84B',rsi:52,trust:61},
+    {n:4,sym:'SOL',name:'Solana',c:'#14b8a6',p:'$148',ch:'+1.12',up:true,v:'$3.1B',mkt:'$68B',rsi:61,trust:74},
+    {n:5,sym:'XRP',name:'XRP',c:'#0ea5e9',p:'$0.58',ch:'-0.32',up:false,v:'$2.4B',mkt:'$62B',rsi:44,trust:55},
+  ];
+  const tbody = document.getElementById('coin-tbody');
+  tbody.innerHTML = fallback.map(c => {
+    const rsiColor = c.rsi>60?'#22c55e':c.rsi<40?'#ef4444':'#f5c542';
+    const tc = c.trust>65?'#22c55e':c.trust>50?'#f5c542':'#ef4444';
+    return `<tr>
+      <td style="color:var(--faint)">${c.n}</td>
+      <td><span class="coin-icon" style="background:${c.c}22;color:${c.c}">${c.sym.slice(0,2)}</span><span class="coin-sym">${c.sym}</span> <span class="coin-name-txt">${c.name}</span></td>
+      <td style="font-family:'Space Mono',monospace;color:var(--text)">${c.p}</td>
+      <td class="${c.up?'up':'dn'}">${c.up?'▲':'▼'} ${Math.abs(c.ch)}%</td>
+      <td>${c.v}</td><td>${c.mkt}</td>
+      <td><span style="color:${rsiColor};font-family:'Space Mono',monospace">${c.rsi}</span></td>
+      <td><span style="color:${tc}">${c.trust}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+init();
+</script>
+</body>
+</html>

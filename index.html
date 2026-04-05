@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CoinMarketTalks — Kripto Analiz Platformu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #080809;
+    --bg2: #0e0e12;
+    --bg3: #13131a;
+    --border: #1e1e28;
+    --green: #22c55e;
+    --green-dim: #16a34a;
+    --amber: #f5c542;
+    --red: #ef4444;
+    --text: #f0ede4;
+    --muted: #888;
+    --faint: #444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID BG */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(34,197,94,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(34,197,94,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .navbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 64px;
+    background: rgba(8,8,9,.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 40px;
+    z-index: 100;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+  }
+  .logo-icon {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #fff;
+  }
+  .logo-text { font-size: 15px; font-weight: 700; color: var(--text); }
+  .logo-sub { font-size: 10px; color: var(--muted); font-weight: 400; }
+  .nav-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .btn-outline {
+    padding: 8px 20px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .btn-outline:hover { border-color: var(--green); color: var(--green); }
+  .btn-green {
+    padding: 8px 22px;
+    border: none;
+    border-radius: 8px;
+    background: var(--green);
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .btn-green:hover { background: var(--green-dim); }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 100px 24px 60px;
+  }
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(34,197,94,.1);
+    border: 1px solid rgba(34,197,94,.3);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 12px;
+    color: var(--green);
+    margin-bottom: 28px;
+    animation: fadeUp .6s ease both;
+  }
+  .live-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:none} }
+
+  .hero h1 {
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 20px;
+    animation: fadeUp .6s .1s ease both;
+  }
+  .hero h1 span { color: var(--green); }
+  .hero p {
+    font-size: clamp(14px, 2vw, 18px);
+    color: var(--muted);
+    max-width: 540px;
+    line-height: 1.7;
+    margin-bottom: 36px;
+    animation: fadeUp .6s .2s ease both;
+  }
+  .hero-btns {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: fadeUp .6s .3s ease both;
+  }
+  .btn-hero {
+    padding: 14px 32px;
+    border-radius: 10px;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .btn-hero-primary { background: var(--green); color: #fff; border: none; }
+  .btn-hero-primary:hover { background: var(--green-dim); transform: translateY(-1px); }
+  .btn-hero-secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .btn-hero-secondary:hover { border-color: var(--muted); }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: flex;
+    gap: 40px;
+    margin-top: 60px;
+    padding: 20px 36px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    animation: fadeUp .6s .4s ease both;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .stat-item { text-align: center; }
+  .stat-val { font-size: 22px; font-weight: 700; font-family: 'Space Mono', monospace; color: var(--text); }
+  .stat-lbl { font-size: 11px; color: var(--faint); margin-top: 2px; text-transform: uppercase; letter-spacing: .06em; }
+
+  /* FEATURES */
+  .features {
+    position: relative; z-index: 1;
+    max-width: 1100px; margin: 0 auto;
+    padding: 80px 24px;
+  }
+  .section-title { font-size: 32px; font-weight: 800; text-align: center; margin-bottom: 8px; }
+  .section-sub { font-size: 14px; color: var(--muted); text-align: center; margin-bottom: 48px; }
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .feat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    transition: border-color .2s, transform .2s;
+  }
+  .feat-card:hover { border-color: rgba(34,197,94,.3); transform: translateY(-2px); }
+  .feat-icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    background: rgba(34,197,94,.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    margin-bottom: 14px;
+  }
+  .feat-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .feat-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  /* PRICING */
+  .pricing {
+    position: relative; z-index: 1;
+    max-width: 900px; margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin-top: 48px;
+  }
+  .price-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px;
+    position: relative;
+  }
+  .price-card.featured {
+    border-color: var(--green);
+    background: rgba(34,197,94,.04);
+  }
+  .popular-tag {
+    position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+    background: var(--green);
+    color: #fff;
+    font-size: 11px; font-weight: 700;
+    padding: 4px 14px; border-radius: 20px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  .price-name { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 12px; }
+  .price-val { font-size: 36px; font-weight: 800; font-family: 'Space Mono', monospace; margin-bottom: 4px; }
+  .price-period { font-size: 12px; color: var(--faint); margin-bottom: 20px; }
+  .price-features { list-style: none; margin-bottom: 24px; }
+  .price-features li { font-size: 13px; color: var(--muted); padding: 5px 0; display: flex; align-items: center; gap: 8px; }
+  .price-features li::before { content: '✓'; color: var(--green); font-weight: 700; }
+  .btn-price {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all .2s;
+  }
+  .btn-price-outline { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+  .btn-price-outline:hover { border-color: var(--green); color: var(--green); }
+  .btn-price-filled { background: var(--green); border: none; color: #fff; }
+  .btn-price-filled:hover { background: var(--green-dim); }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.75);
+    backdrop-filter: blur(6px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px;
+    width: 100%;
+    max-width: 400px;
+    position: relative;
+    animation: fadeUp .3s ease;
+  }
+  .modal-close {
+    position: absolute; top: 16px; right: 16px;
+    background: none; border: none; color: var(--muted);
+    font-size: 20px; cursor: pointer;
+  }
+  .modal-close:hover { color: var(--text); }
+  .modal-logo { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; }
+  .modal-title { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+  .modal-sub { font-size: 13px; color: var(--muted); margin-bottom: 28px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; letter-spacing: .04em; text-transform: uppercase; }
+  .form-input {
+    width: 100%;
+    padding: 12px 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .form-input:focus { border-color: var(--green); }
+  .form-input::placeholder { color: var(--faint); }
+  .form-btn {
+    width: 100%;
+    padding: 13px;
+    background: var(--green);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px; font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: background .2s;
+  }
+  .form-btn:hover { background: var(--green-dim); }
+  .form-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .form-switch { text-align: center; margin-top: 16px; font-size: 13px; color: var(--muted); }
+  .form-switch a { color: var(--green); cursor: pointer; text-decoration: none; }
+  .form-error { background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3); border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #fca5a5; margin-bottom: 14px; display: none; }
+  .form-success { background: rgba(34,197,94,.1); border: 1px solid rgba(34,197,94,.3); border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #86efac; margin-bottom: 14px; display: none; }
+  .divider { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .divider span { font-size: 11px; color: var(--faint); }
+
+  /* FOOTER */
+  footer {
+    position: relative; z-index: 1;
+    text-align: center;
+    padding: 32px 24px;
+    border-top: 1px solid var(--border);
+    color: var(--faint);
+    font-size: 13px;
+  }
+  footer span { color: var(--green); }
+</style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <a class="logo" href="/">
+    <div class="logo-icon">CM</div>
+    <div>
+      <div class="logo-text">CoinMarketTalks</div>
+      <div class="logo-sub">Analytics Platform</div>
+    </div>
+  </a>
+  <div class="nav-right">
+    <button class="btn-outline" onclick="openModal('login')">Giriş Yap</button>
+    <button class="btn-green" onclick="openModal('register')">Ücretsiz Başla</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">
+    <div class="live-dot"></div>
+    Gerçek Zamanlı Kripto Analitik
+  </div>
+  <h1>Kripto Piyasasını<br><span>Gerçek Verilerle</span><br>Analiz Et</h1>
+  <p>Market Bias, Balina Takibi, RSI Heatmap ve çok daha fazlası. Profesyonel kripto analizinin tek adresi.</p>
+  <div class="hero-btns">
+    <button class="btn-hero btn-hero-primary" onclick="openModal('register')">Ücretsiz Hesap Aç</button>
+    <button class="btn-hero btn-hero-secondary" onclick="openModal('login')">Giriş Yap</button>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-item">
+      <div class="stat-val">250+</div>
+      <div class="stat-lbl">Kripto Para</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val">7</div>
+      <div class="stat-lbl">Sinyal Tipi</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val">30s</div>
+      <div class="stat-lbl">Güncelleme</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val">%99.9</div>
+      <div class="stat-lbl">Uptime</div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features">
+  <div class="section-title">Her şey tek platformda</div>
+  <div class="section-sub">Profesyonel kripto analistlerinin kullandığı tüm araçlar</div>
+  <div class="features-grid">
+    <div class="feat-card">
+      <div class="feat-icon">⏱</div>
+      <div class="feat-title">Market Bias</div>
+      <div class="feat-desc">7 farklı sinyali birleştiren güçlü piyasa yönü göstergesi. Anlık gauge ile anlık karar al.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🐋</div>
+      <div class="feat-title">Balina Takibi</div>
+      <div class="feat-desc">Büyük işlemleri anlık izle, balina hareketlerini önceden gör, pozisyonunu buna göre ayarla.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">📡</div>
+      <div class="feat-title">Sinyaller</div>
+      <div class="feat-desc">RSI, Fonlama Oranı, Open Interest ve Spot CVD sinyallerini tek ekranda takip et.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🔥</div>
+      <div class="feat-title">RSI Heatmap</div>
+      <div class="feat-desc">250 kriptoda RSI değerlerini görsel ısı haritasıyla incele, aşırı alım/satım noktalarını hızla bul.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">💧</div>
+      <div class="feat-title">Likidasyon Haritası</div>
+      <div class="feat-desc">Büyük likidasyon bölgelerini görerek fiyat hareketlerini daha iyi tahmin et.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🛡️</div>
+      <div class="feat-title">Güven Skoru</div>
+      <div class="feat-desc">Her kripto para için özel olarak hesaplanan güven skoru ile riski ölç, bilinçli karar ver.</div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing">
+  <div class="section-title">Planlar</div>
+  <div class="section-sub">İhtiyacına göre seç, istediğinde yükselt</div>
+  <div class="pricing-grid">
+    <div class="price-card">
+      <div class="price-name">Ücretsiz</div>
+      <div class="price-val">$0</div>
+      <div class="price-period">/ sonsuza kadar</div>
+      <ul class="price-features">
+        <li>Dashboard erişimi</li>
+        <li>İlk 50 kripto</li>
+        <li>Temel Market Bias</li>
+        <li>Haberler</li>
+      </ul>
+      <button class="btn-price btn-price-outline" onclick="openModal('register')">Başla</button>
+    </div>
+    <div class="price-card featured">
+      <div class="popular-tag">EN POPÜLER</div>
+      <div class="price-name">Pro</div>
+      <div class="price-val">$19</div>
+      <div class="price-period">/ ay</div>
+      <ul class="price-features">
+        <li>Tüm 250 kripto</li>
+        <li>Balina Takibi</li>
+        <li>Gelişmiş Sinyaller</li>
+        <li>RSI Heatmap</li>
+        <li>Likidasyon Haritası</li>
+        <li>Exchange Rezerv</li>
+        <li>Güven Skoru</li>
+      </ul>
+      <button class="btn-price btn-price-filled" onclick="openModal('register')">Pro'ya Geç</button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  © 2026 <span>CoinMarketTalks</span> · coinmarkettalks.com · Tüm hakları saklıdır.
+</footer>
+
+<!-- LOGIN / REGISTER MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-logo">
+      <div class="logo-icon" style="width:28px;height:28px;border-radius:6px;font-size:11px">CM</div>
+      <span style="font-size:13px;font-weight:700">CoinMarketTalks</span>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div id="login-form">
+      <div class="modal-title">Hoş geldin 👋</div>
+      <div class="modal-sub">Hesabına giriş yap</div>
+      <div class="form-error" id="login-error"></div>
+      <div class="form-success" id="login-success"></div>
+      <div class="form-group">
+        <label class="form-label">E-posta</label>
+        <input type="email" class="form-input" id="login-email" placeholder="ornek@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Şifre</label>
+        <input type="password" class="form-input" id="login-password" placeholder="••••••••">
+      </div>
+      <button class="form-btn" id="login-btn" onclick="handleLogin()">Giriş Yap</button>
+      <div class="form-switch">Hesabın yok mu? <a onclick="switchForm('register')">Üye ol</a></div>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div id="register-form" style="display:none">
+      <div class="modal-title">Hesap Oluştur</div>
+      <div class="modal-sub">Ücretsiz başla, istediğinde yükselt</div>
+      <div class="form-error" id="reg-error"></div>
+      <div class="form-success" id="reg-success"></div>
+      <div class="form-group">
+        <label class="form-label">Kullanıcı Adı</label>
+        <input type="text" class="form-input" id="reg-username" placeholder="kullaniciadiniz">
+      </div>
+      <div class="form-group">
+        <label class="form-label">E-posta</label>
+        <input type="email" class="form-input" id="reg-email" placeholder="ornek@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Şifre</label>
+        <input type="password" class="form-input" id="reg-password" placeholder="En az 6 karakter">
+      </div>
+      <button class="form-btn" id="reg-btn" onclick="handleRegister()">Ücretsiz Hesap Aç</button>
+      <div class="form-switch">Zaten hesabın var mı? <a onclick="switchForm('login')">Giriş yap</a></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================
+// SUPABASE CONFIGURATION
+// !! BU İKİ SATIRI SUPABASE'DEN ALACAKSIN !!
+// ============================================
+const SUPABASE_URL = 'https://tvspbzltlhlocqjrlhnt.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ElTxqdqyQECFo78xkOIj-w_Te96AnoI';
+
+let supabase = null;
+if (true) {
+  supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // Kullanıcı zaten giriş yapmışsa dashboard'a yönlendir
+  supabase.auth.getSession().then(({ data }) => {
+    if (data.session) window.location.href = '/dashboard.html';
+  });
+}
+
+function openModal(type) {
+  document.getElementById('modal-overlay').classList.add('open');
+  switchForm(type);
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+function switchForm(type) {
+  document.getElementById('login-form').style.display = type === 'login' ? 'block' : 'none';
+  document.getElementById('register-form').style.display = type === 'register' ? 'block' : 'none';
+}
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+async function handleLogin() {
+  if (!supabase) { showError('login-error', 'Supabase henüz yapılandırılmadı. Lütfen SUPABASE_URL ve KEY değerlerini girin.'); return; }
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  if (!email || !password) { showError('login-error', 'Lütfen tüm alanları doldurun.'); return; }
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.textContent = 'Giriş yapılıyor...';
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) { showError('login-error', error.message); btn.disabled = false; btn.textContent = 'Giriş Yap'; }
+  else { window.location.href = '/dashboard.html'; }
+}
+
+async function handleRegister() {
+  if (!supabase) { showError('reg-error', 'Supabase henüz yapılandırılmadı.'); return; }
+  const username = document.getElementById('reg-username').value;
+  const email = document.getElementById('reg-email').value;
+  const password = document.getElementById('reg-password').value;
+  if (!username || !email || !password) { showError('reg-error', 'Lütfen tüm alanları doldurun.'); return; }
+  if (password.length < 6) { showError('reg-error', 'Şifre en az 6 karakter olmalı.'); return; }
+  const btn = document.getElementById('reg-btn');
+  btn.disabled = true; btn.textContent = 'Hesap oluşturuluyor...';
+  const { error } = await supabase.auth.signUp({
+    email, password,
+    options: { data: { username } }
+  });
+  if (error) { showError('reg-error', error.message); btn.disabled = false; btn.textContent = 'Ücretsiz Hesap Aç'; }
+  else { showSuccess('reg-success', 'Hesabın oluşturuldu! E-postanı kontrol et ve doğrula.'); btn.textContent = '✓ Gönderildi'; }
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 4000);
+}
+function showSuccess(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.style.display = 'block';
+}
+</script>
+</body>
+</html>
